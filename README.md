@@ -29,6 +29,7 @@ The source archive is approximately 208 MB. Raw data is downloaded locally and i
 - [x] Reported failure-event enrichment and SQL analysis
 - [x] CI tests on minimum and maximum supported Python versions
 - [x] dbt staging, daily model, and data tests
+- [x] Local dashboard for daily compressor metrics
 - [ ] Optional AWS S3/Athena extension
 
 ## Quick start
@@ -124,3 +125,17 @@ dbt docs generate --project-dir dbt --profiles-dir dbt
 ```
 
 By default, dbt reads `data/processed/metropt.parquet` and stores its local DuckDB database at `data/analytics/dbt.duckdb`. Set `METROPT_PARQUET_PATH` to use another input file. Daily load percentages are sample shares, and observed gaps are attributed to the date of the later reading; neither should be interpreted as elapsed operating time.
+
+## Local dashboard
+
+Install the optional dashboard dependency along with the development tools:
+
+```powershell
+python -m pip install -e ".[dev,dashboard]"
+metropt-download
+metropt-build
+dbt build --project-dir dbt --profiles-dir dbt
+streamlit run dashboard/app.py
+```
+
+The dashboard reads `data/analytics/dbt.duckdb` and displays daily oil temperature, motor current, loaded sample share, and the largest observed timestamp gap for a selectable date range. It is a local exploration tool; the percentages represent observed samples, not elapsed operating time, and the gap is attributed to the date of the later reading.
