@@ -163,8 +163,24 @@ else:
             "loaded_sample_pct": "Loaded sample share (%)",
             "max_observed_gap_seconds": "Largest sample gap (s)",
         }
+        display_table = selected_events[list(display_columns)].rename(
+            columns=display_columns,
+        )
+        event_group_starts = selected_events["event_label"].ne(
+            selected_events["event_label"].shift(),
+        )
+        event_group_starts.iloc[0] = False
+
+        def style_event_group(row: pd.Series) -> list[str]:
+            separator = (
+                "border-top: 1px solid #D9DEE8"
+                if event_group_starts.loc[row.name]
+                else ""
+            )
+            return [separator] * len(row)
+
         st.dataframe(
-            selected_events[list(display_columns)].rename(columns=display_columns),
+            display_table.style.apply(style_event_group, axis=1),
             hide_index=True,
         )
 
