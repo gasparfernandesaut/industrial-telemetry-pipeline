@@ -159,9 +159,8 @@ else:
         st.caption("Bars are shown side by side; each bar is one period's average.")
 
         display_columns = {
-            "event_label": "Event start date",
-            "period_label": "Period",
             "analysis_interval": "Analysis interval",
+            "period_label": "Period",
             "reading_count": "Readings",
             "avg_oil_temperature_c": "Average oil temperature (°C)",
             "avg_motor_current_a": "Average motor current (A)",
