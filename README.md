@@ -61,6 +61,7 @@ metropt-validate
 metropt-build
 metropt-metrics
 metropt-failure-events
+metropt-event-context
 ```
 
 The Parquet file is written to `data/processed/metropt.parquet`. The build stops if the source schema, required values, timestamps, index order, numeric values, or binary signal domains fail validation. Irregular timestamp gaps are allowed and preserved; no undocumented physical thresholds are imposed on sensor values.
@@ -94,6 +95,23 @@ The current run matched 29,954 readings across the four reported windows:
 
 These are descriptive summaries of the published time windows only. They are not normal-vs-failure comparisons and do not establish that a signal caused or detected a failure.
 
+### Comparing reported events with adjacent periods
+
+Run `metropt-event-context` to compare each reported window with immediately adjacent periods of the same elapsed duration. The comparison windows do not overlap the report window: the period before ends at the reported start, and the period after begins just after the reported end. The report's own start and end timestamps are included.
+
+| Reported window | Average oil temperature (°C), before → event → after | Average motor current (A), before → event → after | Loaded sample share (%), before → event → after |
+| --- | --- | --- | --- |
+| 2020-04-18 | 50.442 → 74.131 → 61.920 | 0.452 → 5.604 → 2.008 | 2.38 → 98.95 → 17.58 |
+| 2020-05-29 to 2020-05-30 | 64.395 → 75.871 → 64.826 | 1.925 → 5.566 → 1.857 | 14.61 → 99.19 → 10.48 |
+| 2020-06-05 to 2020-06-07 | 64.286 → 75.517 → 64.997 | 1.880 → 5.494 → 2.288 | 12.93 → 100.00 → 16.81 |
+| 2020-07-15 | 75.751 → 83.906 → 70.816 | 4.800 → 5.510 → 3.001 | 52.94 → 97.35 → 19.03 |
+
+In all four comparisons, the reported window has a higher mean oil temperature and mean motor current than both adjacent periods. The load signal is also active in a greater share of samples during each reported window. However, the maximum sampled motor current during each event is lower than the maximum in at least one adjacent period; the pattern is in the averages and operating-state signal, not an unusually high observed current peak.
+
+These periods are useful context, not verified healthy controls. Sample coverage is uneven: for example, the day before the April report has 6,295 readings versus 8,657 during the report and includes a 14,092-second sampling gap. The comparison after the June report includes the maintenance time listed by UCI and has a 77,305-second gap. Percentages therefore describe observed samples, not elapsed time. The reported windows are not per-reading fault labels, so these differences do not show that a signal detected or caused an air leak.
+
+The reproducible comparison is written to `data/analytics/reported_failure_event_context.parquet`; the SQL is in `src/metropt_pipeline/sql/reported_failure_event_context.sql`.
+
 ## Planned architecture
 
 ```text
@@ -104,6 +122,7 @@ UCI dataset
     -> typed Parquet analytical layer
     -> hourly SQL metrics and quality tests
     -> reported-event enrichment
+    -> equal-duration event-context comparisons
     -> optional AWS S3 and Athena
 ```
 

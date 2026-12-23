@@ -21,6 +21,7 @@ metropt-validate = "metropt_pipeline.validation:main"
 metropt-build = "metropt_pipeline.build:main"
 metropt-metrics = "metropt_pipeline.metrics:main"
 metropt-failure-events = "metropt_pipeline.failure_events:main"
+metropt-event-context = "metropt_pipeline.event_context:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
