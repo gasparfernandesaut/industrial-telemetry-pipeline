@@ -1,163 +1,321 @@
 # Industrial Telemetry Pipeline
 
 [![Tests](https://github.com/gasparfernandesaut/industrial-telemetry-pipeline/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/gasparfernandesaut/industrial-telemetry-pipeline/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A portfolio data-engineering project built around the public MetroPT-3 railway compressor telemetry dataset. The goal is to create a reproducible pipeline that ingests industrial sensor data, validates it, and prepares it for analytical workloads.
+An end-to-end data engineering portfolio project built with the public
+[MetroPT-3 railway compressor dataset](https://archive.ics.uci.edu/dataset/791/metropt+3+dataset).
+It turns raw industrial telemetry into validated Parquet, tested SQL analytics,
+and an interactive local dashboard.
 
-## Why this project
+The project emphasizes reproducible ingestion, explicit data-quality rules,
+observable sampling gaps, and careful interpretation of reported failure
+windows. It is an analytics pipeline, not a fault-prediction model.
 
-Industrial automation experience transfers naturally to telemetry, equipment monitoring, and data quality. This project focuses on the engineering work behind those use cases rather than treating the dataset as only a machine-learning exercise.
+## Contents
 
-## Data source
+- [What this project demonstrates](#what-this-project-demonstrates)
+- [Results at a glance](#results-at-a-glance)
+- [Analysis and findings](#analysis-and-findings)
+  - [Dataset profile and hourly metrics](#dataset-profile-and-hourly-metrics)
+  - [Reported air-leak windows](#reported-air-leak-windows)
+  - [Pressure signals and low-pressure switch](#pressure-signals-and-low-pressure-switch)
+  - [How to read the comparison](#how-to-read-the-comparison)
+- [Pipeline architecture](#pipeline-architecture)
+- [Quick start](#quick-start)
+  - [Requirements](#requirements)
+  - [Build the data products](#build-the-data-products)
+  - [Run the dashboard](#run-the-dashboard)
+- [dbt and continuous integration](#dbt-and-continuous-integration)
+- [Repository structure](#repository-structure)
+- [Data source and citation](#data-source-and-citation)
 
-- **Dataset:** [MetroPT-3 Dataset](https://archive.ics.uci.edu/dataset/791/metropt+3+dataset)
-- **Publisher:** UCI Machine Learning Repository
-- **Data:** approximately 1.5 million readings from sensors on a train compressor
-- **License:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-- **Citation:** Davari, N. et al. (2021), [MetroPT-3 Dataset](https://doi.org/10.24432/C5VW3R)
+## What this project demonstrates
 
-The UCI page describes the sampling frequency inconsistently (1 Hz in one section and 0.1 Hz in another). The pipeline will profile the observed timestamps rather than assume a frequency.
+- Downloading and profiling a large CSV without loading it all into memory.
+- Validating schema, timestamps, numeric fields, and binary sensor domains.
+- Producing typed Parquet data and analytical outputs with DuckDB.
+- Building documented dbt models with data-quality tests.
+- Comparing published air-leak windows with adjacent periods of equal duration.
+- Presenting results and their limitations in a local Streamlit dashboard.
+- Testing the pipeline and dbt models in GitHub Actions.
 
-The source archive is approximately 208 MB. Raw data is downloaded locally and intentionally excluded from Git.
+## Results at a glance
 
-## Current status
+| Area | Result |
+| --- | --- |
+| Source data | 1,516,948 readings across 17 columns |
+| Initial data-quality scan | No missing values, invalid numeric values, malformed-width rows, duplicate adjacent timestamps, or out-of-order timestamps found |
+| Most common observed interval | 10 seconds; intervals are irregular |
+| Largest observed gap | 172,918 seconds, about 48 hours; gaps are retained, not interpolated |
+| Hourly analytics | 4,416 observed hour buckets covering all 1,516,948 readings |
+| Reported air-leak windows | 4 source-reported windows containing 29,954 observed readings in total |
 
-- [x] Reproducible dataset download
-- [x] Streaming schema and timestamp profiling
-- [x] Data-quality checks, typed Parquet output, and automated tests
-- [x] Hourly analytical SQL model with automated result tests
-- [x] Reported failure-event enrichment and SQL analysis
-- [x] CI tests on minimum and maximum supported Python versions
-- [x] dbt staging, daily model, and data tests
-- [x] Local dashboard for daily compressor metrics
-- [ ] Optional AWS S3/Athena extension
+These are results from the current MetroPT-3 source file and the four windows
+recorded in `reference/reported_failure_events.csv`. The pipeline can regenerate
+them from the source rather than relying on committed raw data.
+
+## Analysis and findings
+
+### Dataset profile and hourly metrics
+
+The source CSV has 17 columns: an unnamed source index, a timestamp, and 15
+sensor signals. The initial scan found that the source index increases by 10
+for every row, timestamps are ordered, and the eight digital signals contain
+only `0` and `1`. The most common interval between readings is 10 seconds, but
+the largest observed gap is 172,918 seconds (48 hours, 1 minute, 58 seconds).
+
+The hourly SQL output contains 4,416 buckets and accounts for every source
+reading. Hours with no readings are not fabricated. A gap is reported in the
+hour containing the later reading; long gaps therefore remain visible instead
+of being treated as continuous operation. Load percentages are shares of
+observed readings, not estimates of elapsed operating time.
+
+### Reported air-leak windows
+
+The UCI dataset lists four air-leak report windows. The event table associates
+readings with those published time ranges; it does not label individual rows as
+confirmed failures. In the current run, 29,954 readings fell inside the four
+windows:
+
+| Reported window (source time) | Readings | Mean oil temperature (°C) | Mean motor current (A) | Loaded sample share |
+| --- | ---: | ---: | ---: | ---: |
+| 2020-04-18 00:00 to 23:59 | 8,657 | 74.131 | 5.604 | 98.95% |
+| 2020-05-29 23:30 to 2020-05-30 06:00 | 2,360 | 75.871 | 5.566 | 99.19% |
+| 2020-06-05 10:00 to 2020-06-07 14:30 | 17,315 | 75.517 | 5.494 | 100.00% |
+| 2020-07-15 14:30 to 19:00 | 1,622 | 83.906 | 5.510 | 97.35% |
+
+Times are reproduced as supplied by UCI; the source does not declare a
+timezone. The event-context analysis compares each reported window with the
+immediately adjacent periods of the same elapsed duration. The values below
+are means for each period, in `before -> reported window -> after` order:
+
+| Reported window | Mean oil temperature (°C) | Mean motor current (A) | Loaded sample share |
+| --- | --- | --- | --- |
+| 2020-04-18 | 50.442 -> 74.131 -> 61.920 | 0.452 -> 5.604 -> 2.008 | 2.38% -> 98.95% -> 17.58% |
+| 2020-05-29 to 2020-05-30 | 64.395 -> 75.871 -> 64.826 | 1.925 -> 5.566 -> 1.857 | 14.61% -> 99.19% -> 10.48% |
+| 2020-06-05 to 2020-06-07 | 64.286 -> 75.517 -> 64.997 | 1.880 -> 5.494 -> 2.288 | 12.93% -> 100.00% -> 16.81% |
+| 2020-07-15 | 75.751 -> 83.906 -> 70.816 | 4.800 -> 5.510 -> 3.001 | 52.94% -> 97.35% -> 19.03% |
+
+Across all four comparisons, the reported window has a higher mean oil
+temperature, mean motor current, and loaded sample share than both adjacent
+periods. This does not mean the events have unusually high sampled current
+peaks: each event's maximum sampled motor current is lower than the maximum in
+at least one adjacent period.
+
+### Pressure signals and low-pressure switch
+
+The event-context output includes averages for all five pressure signals and
+the share of samples where `LPS` is active. The following values describe the
+reported windows only:
+
+| Reported window | TP2 (bar) | TP3 (bar) | H1 (bar) | DV_pressure (bar) | Reservoirs (bar) | LPS active sample share |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2020-04-18 | 8.518 | 8.812 | 0.079 | 1.879 | 8.813 | 0.00% |
+| 2020-05-29 to 2020-05-30 | 8.175 | 8.402 | 0.071 | 1.925 | 8.404 | 0.00% |
+| 2020-06-05 to 2020-06-07 | 7.892 | 8.018 | -0.007 | 2.016 | 8.020 | 1.14% |
+| 2020-07-15 | 8.265 | 8.207 | 0.247 | -0.009 | 8.205 | 32.68% |
+
+In these four event-context comparisons, mean TP2 is higher during the
+reported window than in both adjacent periods in 4 of 4 cases; mean H1 is lower
+in 4 of 4. These are descriptive patterns in period averages, not evidence that
+either signal detects or causes an air leak. Averages can hide short-lived
+changes. The UCI documentation describes `LPS` as active below 7 bar; its
+percentage here is a share of observed samples, not a share of elapsed time.
+
+### How to read the comparison
+
+- `Before` and `After` have the same elapsed duration as the corresponding
+  reported window. They are nearby context, not verified healthy control
+  periods.
+- `Before` includes its start and excludes its end. The reported window
+  includes both endpoints. `After` excludes its start and includes its end.
+- The displayed analysis interval gives the defined window boundaries, not
+  necessarily the timestamps of the first and last readings found in it.
+- Irregular sampling means equal-duration periods can contain different
+  numbers of readings. Averages are calculated across observed readings and
+  are not time-weighted.
+- Coverage differs between periods. The April `before` period has 6,295
+  readings and a 14,092-second maximum gap; the June `after` period has 11,133
+  readings and a 77,305-second maximum gap. The latter also includes
+  maintenance time listed by UCI.
+- UCI repeats report number `#1`; the reference file preserves both reports
+  as separate events with distinct event IDs.
+- Source timestamps have no declared timezone. They are kept as naive
+  timestamps without timezone conversion.
+
+The event windows and their source references are maintained in
+[`reference/reported_failure_events.csv`](reference/reported_failure_events.csv).
+The reproducible SQL is in
+[`reported_failure_event_metrics.sql`](src/metropt_pipeline/sql/reported_failure_event_metrics.sql)
+and
+[`reported_failure_event_context.sql`](src/metropt_pipeline/sql/reported_failure_event_context.sql).
+
+## Pipeline architecture
+
+```mermaid
+flowchart LR
+    UCI[UCI MetroPT-3 archive] --> DL[Download and extract]
+    DL --> CSV[Local raw CSV]
+    CSV --> PROF[Streaming profile]
+    CSV --> VAL[Schema and data validation]
+    VAL --> PARQ[Typed Parquet]
+    PARQ --> HOURLY[Hourly DuckDB SQL]
+    PARQ --> EVENTS[Reported-window metrics]
+    PARQ --> CONTEXT[Equal-duration event context]
+    PARQ --> DBT[dbt staging and daily metrics]
+    DBT --> DASH[Local Streamlit dashboard]
+    CONTEXT --> DASH
+```
+
+Raw data and generated outputs are local and excluded from Git. The pipeline
+does not silently fill missing readings, interpolate gaps, or apply
+undocumented physical thresholds to sensor values.
 
 ## Quick start
 
-Requires Python 3.11 through 3.14.
+### Requirements
+
+- Python 3.11, 3.12, 3.13, or 3.14.
+- Internet access for the initial dataset download.
+- Approximately 208 MB for the source archive, plus space for local outputs.
+
+Create and activate a virtual environment. For Windows PowerShell:
 
 ```powershell
 py -3.14 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -e ".[dev]"
+```
+
+If Python 3.14 is not installed, replace `-3.14` with another supported
+version. On macOS or Linux, create and activate the environment with:
+
+```bash
+python3.14 -m venv .venv
+source .venv/bin/activate
+```
+
+Install the project, tests, dbt, and dashboard dependencies:
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev,dashboard]"
+```
+
+Run the automated tests:
+
+```bash
+python -m pytest
+```
+
+The tests use small fixtures and do not require downloading the full dataset.
+
+### Build the data products
+
+Download and profile the source, then validate it and create the typed Parquet
+layer:
+
+```bash
 metropt-download
-pytest
-```
-
-The CSV is saved under `data/raw/MetroPT3(AirCompressor).csv`.
-
-To print a streaming profile of the CSV:
-
-```powershell
 metropt-profile
-```
-
-The profiler reports row and column counts, missing or invalid values, numeric ranges, and timestamp intervals without loading the complete CSV into memory.
-
-To validate the source and build the typed Parquet layer:
-
-```powershell
 metropt-validate
 metropt-build
+```
+
+The source CSV is saved to
+`data/raw/MetroPT3(AirCompressor).csv`. The validated Parquet file is saved to
+`data/processed/metropt.parquet`. Validation checks the expected columns,
+required values, numeric fields, timestamps, source index order, and binary
+signal domains. Irregular timestamp gaps are allowed and preserved.
+
+Build the analytical outputs:
+
+```bash
 metropt-metrics
 metropt-failure-events
 metropt-event-context
-```
-
-The Parquet file is written to `data/processed/metropt.parquet`. The build stops if the source schema, required values, timestamps, index order, numeric values, or binary signal domains fail validation. Irregular timestamp gaps are allowed and preserved; no undocumented physical thresholds are imposed on sensor values.
-
-`metropt-metrics` calculates hourly compressor metrics from the Parquet layer.
-
-The SQL model is in `src/metropt_pipeline/sql/hourly_compressor_metrics.sql`; the result is written to `data/analytics/hourly_compressor_metrics.parquet`. It includes hourly sensor averages and peaks, counts and boundaries, the share of readings whose load signal is active, and observed timestamp interval statistics. The percentages describe the share of samples, not elapsed time, because the source sampling intervals are irregular. Read `reading_count` and the interval fields alongside percentages, especially in hours containing long outages.
-
-`metropt-failure-events` joins telemetry readings to the failure windows reported by UCI and writes `data/analytics/reported_failure_event_metrics.parquet`. The source event table is recorded in `reference/reported_failure_events.csv`; the corresponding SQL is in `src/metropt_pipeline/sql/reported_failure_event_metrics.sql`. The join preserves reported events even if no readings fall inside a window.
-
-## Initial data profile
-
-The downloaded file contains 1,516,948 rows and 17 columns: an unnamed index column, a timestamp, and 15 sensor signals. No missing or non-numeric values or malformed-width rows were found in the initial scan. Timestamps are ordered, and the most common interval is 10 seconds, but intervals vary. The largest observed gap is about 48 hours, so downstream analysis must preserve gaps rather than assume continuous sampling.
-
-The eight digital signals contain only `0` and `1` in the source file. The index increases by 10 for every row. The profile did not find missing fields, malformed-width rows, invalid numeric values, duplicate adjacent timestamps, or out-of-order timestamps.
-
-## Hourly metrics
-
-The SQL model produces 4,416 observed hourly buckets and preserves all 1,516,948 readings. The largest interval between adjacent readings is 172,918 seconds (about 48 hours); it is reported in the hour containing the later reading. Hours with no readings are not generated. Load and no-intake percentages are sample shares, not estimates of elapsed operating time.
-
-The UCI page describes the telemetry as unlabeled and separately lists four reported air-leak windows. The event enrichment summarizes readings inside those reported windows; it does not claim that individual sensor rows are confirmed fault labels, and it is not a predictive-maintenance model. The source repeats report number `#1`, so the reference file retains distinct event IDs and preserves each source reference rather than silently deduplicating them. The source timestamps have no declared timezone; they are kept as naive timestamps without conversion.
-
-The current run matched 29,954 readings across the four reported windows:
-
-| Reported window | Readings | Average oil temperature (°C) | Loaded sample share |
-| --- | ---: | ---: | ---: |
-| 2020-04-18 | 8,657 | 74.131 | 98.95% |
-| 2020-05-29 to 2020-05-30 | 2,360 | 75.871 | 99.19% |
-| 2020-06-05 to 2020-06-07 | 17,315 | 75.517 | 100.00% |
-| 2020-07-15 | 1,622 | 83.906 | 97.35% |
-
-These are descriptive summaries of the published time windows only. They are not normal-vs-failure comparisons and do not establish that a signal caused or detected a failure.
-
-### Comparing reported events with adjacent periods
-
-Run `metropt-event-context` to compare each reported window with immediately adjacent periods of the same elapsed duration. The dashboard table shows each period's start and end in the `Analysis interval` column; these are window boundaries, not necessarily the first and last observed readings. The period before includes its start but excludes its end, the reported window includes both ends, and the period after excludes its start but includes its end. Source timestamps have no declared timezone and are shown without conversion.
-
-The event comparison also summarizes all five analog pressure signals (TP2, TP3, H1, DV_pressure, and Reservoirs) in bar, plus the share of observed samples where the low-pressure switch (`LPS`) is active. The dashboard includes a selector to plot each pressure measure. Pressure values are period averages and may hide brief transients; `LPS` activates below 7 bar according to the [UCI dataset documentation](https://archive.ics.uci.edu/dataset/791/metropt+3+dataset). Its percentage is a share of samples, not elapsed time.
-
-| Reported window | Average oil temperature (°C), before → event → after | Average motor current (A), before → event → after | Loaded sample share (%), before → event → after |
-| --- | --- | --- | --- |
-| 2020-04-18 | 50.442 → 74.131 → 61.920 | 0.452 → 5.604 → 2.008 | 2.38 → 98.95 → 17.58 |
-| 2020-05-29 to 2020-05-30 | 64.395 → 75.871 → 64.826 | 1.925 → 5.566 → 1.857 | 14.61 → 99.19 → 10.48 |
-| 2020-06-05 to 2020-06-07 | 64.286 → 75.517 → 64.997 | 1.880 → 5.494 → 2.288 | 12.93 → 100.00 → 16.81 |
-| 2020-07-15 | 75.751 → 83.906 → 70.816 | 4.800 → 5.510 → 3.001 | 52.94 → 97.35 → 19.03 |
-
-In all four comparisons, the reported window has a higher mean oil temperature and mean motor current than both adjacent periods. The load signal is also active in a greater share of samples during each reported window. However, the maximum sampled motor current during each event is lower than the maximum in at least one adjacent period; the pattern is in the averages and operating-state signal, not an unusually high observed current peak.
-
-These periods are useful context, not verified healthy controls. Sample coverage is uneven: for example, the day before the April report has 6,295 readings versus 8,657 during the report and includes a 14,092-second sampling gap. The comparison after the June report includes the maintenance time listed by UCI and has a 77,305-second gap. Percentages therefore describe observed samples, not elapsed time. The reported windows are not per-reading fault labels, so these differences do not show that a signal detected or caused an air leak.
-
-The reproducible comparison is written to `data/analytics/reported_failure_event_context.parquet`; the SQL is in `src/metropt_pipeline/sql/reported_failure_event_context.sql`.
-
-## Planned architecture
-
-```text
-UCI dataset
-    -> local raw CSV
-    -> schema and timestamp profiling
-    -> schema and data-quality validation
-    -> typed Parquet analytical layer
-    -> hourly SQL metrics and quality tests
-    -> reported-event enrichment
-    -> equal-duration event-context comparisons
-    -> optional AWS S3 and Athena
-```
-
-The first version runs locally and has no cloud costs. Cloud deployment will be an optional later milestone.
-
-## Continuous integration
-
-The [GitHub Actions workflow](.github/workflows/tests.yml) runs the Python tests and builds/tests the dbt models on pushes, pull requests, and manual dispatch, using Python 3.11 and 3.14 (the declared minimum and maximum). The dbt job uses a tiny generated Parquet fixture and does not download the raw dataset.
-
-## dbt models
-
-The dbt project is in `dbt/`. It reads the validated Parquet file through a DuckDB external source, creates a staging view, and builds daily compressor summaries with model descriptions and data tests.
-
-After running `metropt-build` and `metropt-metrics`, execute:
-
-```powershell
 dbt build --project-dir dbt --profiles-dir dbt
-dbt docs generate --project-dir dbt --profiles-dir dbt
 ```
 
-By default, dbt reads `data/processed/metropt.parquet` and stores its local DuckDB database at `data/analytics/dbt.duckdb`. Set `METROPT_PARQUET_PATH` to use another input file. Daily load percentages are sample shares, and observed gaps are attributed to the date of the later reading; neither should be interpreted as elapsed operating time.
+These commands produce separate hourly, reported-window, event-context, and
+daily dbt data products. `metropt-metrics` and the dbt daily model are distinct
+analytics; neither is an input to the other.
 
-## Local dashboard
+| Command | Output | Purpose |
+| --- | --- | --- |
+| `metropt-profile` | JSON in the terminal | Profile row counts, values, and observed timestamp intervals |
+| `metropt-validate` | JSON in the terminal | Check the source data contract |
+| `metropt-build` | `data/processed/metropt.parquet` | Write the validated, typed reading layer |
+| `metropt-metrics` | `data/analytics/hourly_compressor_metrics.parquet` | Calculate hourly sensor and sampling-gap metrics |
+| `metropt-failure-events` | `data/analytics/reported_failure_event_metrics.parquet` | Summarize readings inside the UCI-reported windows |
+| `metropt-event-context` | `data/analytics/reported_failure_event_context.parquet` | Compare each event with adjacent equal-duration periods |
+| `dbt build` | `data/analytics/dbt.duckdb` | Build and test the staging view and daily metrics model |
 
-Install the optional dashboard dependency along with the development tools:
+All commands accept `--help`. The dbt source defaults to
+`data/processed/metropt.parquet`; set `METROPT_PARQUET_PATH` to use another
+Parquet file.
 
-```powershell
-python -m pip install -e ".[dev,dashboard]"
-metropt-download
-metropt-build
-dbt build --project-dir dbt --profiles-dir dbt
-metropt-event-context
+### Run the dashboard
+
+After building the Parquet layer, dbt model, and event-context output, start
+the local dashboard:
+
+```bash
 streamlit run dashboard/app.py
 ```
 
-The dashboard reads `data/analytics/dbt.duckdb` and displays daily oil temperature, motor current, loaded sample share, and the largest observed timestamp gap for a selectable date range. It also compares the reported air-leak windows with adjacent periods of equal duration. The comparison chart shows period averages side by side in before, reported-window, after order, not as a sum, with a selector for the pressure signal. These comparisons are descriptive context, not verified healthy controls or evidence of causation. The dashboard is local; percentages represent observed samples, not elapsed operating time, and gaps are attributed to the date of the later reading.
+It reads the daily dbt model and event-context Parquet file. The dashboard
+shows daily oil temperature, motor current, loaded sample share, and the
+largest observed sampling gap. Its event section shows oil-temperature
+comparisons, the analysis intervals and operating metrics, plus a selectable
+chart and table for the five pressure signals.
+
+The dashboard runs locally; it is not a hosted service. In its event tables,
+`Readings` is the number of observations in a defined period. The analysis
+interval labels are the period boundaries, not necessarily the timestamps of
+the first and last observations.
+
+## dbt and continuous integration
+
+The dbt project in [`dbt/`](dbt/) reads the validated Parquet file through a
+DuckDB external source. It builds a staging view and daily compressor metrics
+with schema descriptions and data tests.
+
+To generate the dbt documentation site locally:
+
+```bash
+dbt docs generate --project-dir dbt --profiles-dir dbt
+```
+
+The [GitHub Actions workflow](.github/workflows/tests.yml) runs the Python
+tests and builds/tests the dbt models on pushes, pull requests, and manual
+dispatch. It tests Python 3.11 and 3.14 and uses a small generated Parquet
+fixture for dbt, so CI does not download the full source dataset.
+
+## Repository structure
+
+```text
+dashboard/                  Local Streamlit application
+dbt/                        Staging and daily dbt models and data tests
+reference/                  UCI-reported event windows
+scripts/                    Small helpers, including the dbt CI fixture
+src/metropt_pipeline/        Python pipeline, dashboard data access, and SQL
+tests/                      Python tests using local fixtures
+data/                       Downloaded and generated local files (git-ignored)
+```
+
+## Data source and citation
+
+- **Dataset:** [MetroPT-3 Dataset](https://archive.ics.uci.edu/dataset/791/metropt+3+dataset)
+- **Publisher:** UCI Machine Learning Repository
+- **Citation:** Davari, N. et al. (2021), [MetroPT-3 Dataset](https://doi.org/10.24432/C5VW3R)
+- **Dataset license:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- **Project code license:** [MIT](LICENSE)
+
+The UCI documentation describes the sampling frequency inconsistently (1 Hz
+in one section and 0.1 Hz in another). This project therefore profiles the
+timestamps actually present in the file instead of assuming a fixed frequency.
+The source archive is approximately 208 MB; raw data is downloaded locally
+and is intentionally not committed to this repository. The MIT license
+applies to this repository's code; the dataset remains under CC BY 4.0 and
+must be attributed according to its terms.
