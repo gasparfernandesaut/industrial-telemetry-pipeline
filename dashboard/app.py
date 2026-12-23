@@ -166,15 +166,12 @@ else:
         display_table = selected_events[list(display_columns)].rename(
             columns=display_columns,
         )
-        event_group_starts = selected_events["event_label"].ne(
-            selected_events["event_label"].shift(),
-        )
-        event_group_starts.iloc[0] = False
+        has_multiple_event_groups = display_table["Reported window"].nunique() > 1
 
         def style_event_group(row: pd.Series) -> list[str]:
             separator = (
-                "border-top: 2px solid #8C98A8"
-                if event_group_starts.loc[row.name]
+                "border-bottom: 3px solid #667085"
+                if has_multiple_event_groups and row["Period"] == "After"
                 else ""
             )
             return [separator] * len(row)
