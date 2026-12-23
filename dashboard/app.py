@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
@@ -120,13 +121,36 @@ else:
     if selected_events.empty:
         st.info("No reported event windows fall in the selected date range.")
     else:
-        temperature_comparison = selected_events.pivot(
-            index="event_label",
-            columns="period_label",
-            values="avg_oil_temperature_c",
-        ).reindex(columns=["Before", "Reported window", "After"])
+        period_order = ["Before", "Reported window", "After"]
+        event_order = selected_events["event_label"].drop_duplicates().tolist()
+        temperature_comparison = selected_events[
+            ["event_label", "period_label", "avg_oil_temperature_c"]
+        ]
+        temperature_chart = (
+            alt.Chart(temperature_comparison)
+            .mark_bar()
+            .encode(
+                x=alt.X("event_label:N", title="Reported window", sort=event_order),
+                xOffset=alt.XOffset("period_label:N", sort=period_order),
+                y=alt.Y("avg_oil_temperature_c:Q", title="°C"),
+                color=alt.Color(
+                    "period_label:N",
+                    title="Period",
+                    sort=period_order,
+                ),
+                tooltip=[
+                    alt.Tooltip("event_label:N", title="Reported window"),
+                    alt.Tooltip("period_label:N", title="Period"),
+                    alt.Tooltip(
+                        "avg_oil_temperature_c:Q",
+                        title="Average oil temperature (°C)",
+                        format=".3f",
+                    ),
+                ],
+            )
+        )
         st.markdown("**Average oil temperature by comparison period**")
-        st.bar_chart(temperature_comparison, y_label="°C", stack=False)
+        st.altair_chart(temperature_chart)
         st.caption("Bars are shown side by side; each bar is one period's average.")
 
         display_columns = {
