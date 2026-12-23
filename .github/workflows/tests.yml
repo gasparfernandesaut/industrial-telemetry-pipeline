@@ -33,3 +33,11 @@ jobs:
 
       - name: Run tests
         run: python -m pytest
+
+      - name: Create small Parquet fixture for dbt
+        run: python scripts/create_dbt_fixture.py
+
+      - name: Build dbt models and run dbt tests
+        env:
+          METROPT_PARQUET_PATH: data/processed/dbt_fixture.parquet
+        run: dbt build --project-dir dbt --profiles-dir dbt

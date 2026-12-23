@@ -1,0 +1,19 @@
+SELECT
+    CAST(source_index AS BIGINT) AS source_index,
+    CAST("timestamp" AS TIMESTAMP) AS "timestamp",
+    CAST(TP2 AS DOUBLE) AS TP2,
+    CAST(TP3 AS DOUBLE) AS TP3,
+    CAST(H1 AS DOUBLE) AS H1,
+    CAST(DV_pressure AS DOUBLE) AS DV_pressure,
+    CAST(Reservoirs AS DOUBLE) AS Reservoirs,
+    CAST(Oil_temperature AS DOUBLE) AS Oil_temperature,
+    CAST(Motor_current AS DOUBLE) AS Motor_current,
+    CAST(COMP AS TINYINT) AS COMP,
+    CAST(DV_eletric AS TINYINT) AS DV_eletric,
+    CAST(Towers AS TINYINT) AS Towers,
+    CAST(MPG AS TINYINT) AS MPG,
+    CAST(LPS AS TINYINT) AS LPS,
+    CAST(Pressure_switch AS TINYINT) AS Pressure_switch,
+    CAST(Oil_level AS TINYINT) AS Oil_level,
+    CAST(Caudal_impulses AS TINYINT) AS Caudal_impulses
+FROM {{ source('metropt', 'readings') }}

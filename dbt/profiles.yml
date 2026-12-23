@@ -1,0 +1,8 @@
+industrial_telemetry:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: data/analytics/dbt.duckdb
+      schema: analytics
+      threads: 4

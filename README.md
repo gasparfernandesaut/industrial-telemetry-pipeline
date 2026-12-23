@@ -28,6 +28,7 @@ The source archive is approximately 208 MB. Raw data is downloaded locally and i
 - [x] Hourly analytical SQL model with automated result tests
 - [x] Reported failure-event enrichment and SQL analysis
 - [x] CI tests on minimum and maximum supported Python versions
+- [x] dbt staging, daily model, and data tests
 - [ ] Optional AWS S3/Athena extension
 
 ## Quick start
@@ -109,4 +110,17 @@ The first version runs locally and has no cloud costs. Cloud deployment will be 
 
 ## Continuous integration
 
-The [GitHub Actions test workflow](.github/workflows/tests.yml) runs the full test suite on pushes, pull requests, and manual dispatch, using Python 3.11 and 3.14 (the declared minimum and maximum). It installs the project and development dependencies but does not download the raw dataset; tests use small generated fixtures.
+The [GitHub Actions workflow](.github/workflows/tests.yml) runs the Python tests and builds/tests the dbt models on pushes, pull requests, and manual dispatch, using Python 3.11 and 3.14 (the declared minimum and maximum). The dbt job uses a tiny generated Parquet fixture and does not download the raw dataset.
+
+## dbt models
+
+The dbt project is in `dbt/`. It reads the validated Parquet file through a DuckDB external source, creates a staging view, and builds daily compressor summaries with model descriptions and data tests.
+
+After running `metropt-build` and `metropt-metrics`, execute:
+
+```powershell
+dbt build --project-dir dbt --profiles-dir dbt
+dbt docs generate --project-dir dbt --profiles-dir dbt
+```
+
+By default, dbt reads `data/processed/metropt.parquet` and stores its local DuckDB database at `data/analytics/dbt.duckdb`. Set `METROPT_PARQUET_PATH` to use another input file. Daily load percentages are sample shares, and observed gaps are attributed to the date of the later reading; neither should be interpreted as elapsed operating time.

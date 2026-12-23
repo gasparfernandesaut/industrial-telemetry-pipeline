@@ -1,0 +1,58 @@
+version: 2
+
+sources:
+  - name: metropt
+    description: Validated MetroPT compressor readings stored in Parquet.
+    meta:
+      external_location: "{{ env_var('METROPT_PARQUET_PATH', 'data/processed/metropt.parquet') }}"
+    tables:
+      - name: readings
+        description: One row per observed sensor reading.
+        columns:
+          - name: source_index
+            description: Original source row index.
+          - name: timestamp
+            description: Source timestamp, retained without timezone conversion.
+          - name: Motor_current
+            description: Compressor motor current in amperes.
+          - name: Oil_temperature
+            description: Compressor oil temperature in degrees Celsius.
+          - name: DV_eletric
+            description: Source digital signal associated with compressor load.
+
+models:
+  - name: stg_metropt_readings
+    description: Typed and consistently named staging view over validated readings.
+    columns:
+      - name: source_index
+        description: Original row index; expected to increase by 10 per source record.
+        data_tests:
+          - not_null
+          - unique
+      - name: timestamp
+        description: Timestamp as supplied by the source dataset.
+        data_tests:
+          - not_null
+      - name: DV_eletric
+        description: Binary source signal; the source documentation associates active with loaded operation.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+
+  - name: daily_compressor_metrics
+    description: One row per date with sensor summaries and observed sampling-gap metrics.
+    columns:
+      - name: reading_date
+        description: Calendar date derived from the source timestamp, with no timezone conversion.
+        data_tests:
+          - not_null
+          - unique
+      - name: reading_count
+        description: Number of source readings observed on this date.
+        data_tests:
+          - not_null
+      - name: loaded_sample_pct
+        description: Percentage of observed samples with the load signal active; not elapsed-time share.
+      - name: max_observed_gap_seconds
+        description: Largest interval ending on this date, including an interval from the preceding date.
