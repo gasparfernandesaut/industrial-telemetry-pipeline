@@ -184,6 +184,25 @@ else:
             styled_table,
             hide_index=True,
         )
+        temperature_by_period = selected_events.pivot(
+            index="event_id",
+            columns="comparison_period",
+            values="avg_oil_temperature_c",
+        ).dropna(subset=["before", "reported_event", "after"])
+        higher_temperature_count = (
+            (temperature_by_period["reported_event"] > temperature_by_period["before"])
+            & (temperature_by_period["reported_event"] > temperature_by_period["after"])
+        ).sum()
+        st.write(
+            f"Average oil temperature was higher during the reported window than in "
+            f"both adjacent periods for {higher_temperature_count} of "
+            f"{len(temperature_by_period)} displayed events."
+        )
+        st.caption(
+            "Counts include observed readings only. Gaps are attributed to the later "
+            "reading; the post-event period for the June report includes the maintenance "
+            "time listed by UCI."
+        )
         st.caption(
             "Analysis intervals show the defined window boundaries, not necessarily "
             "the first and last observed readings. Before includes its start but not "
@@ -266,24 +285,4 @@ else:
             "measurements related to cyclonic-filter and dryer-tower discharge. "
             "LPS activates below 7 bar. Its percentage is a share of observed "
             "readings, not elapsed time."
-        )
-
-        temperature_by_period = selected_events.pivot(
-            index="event_id",
-            columns="comparison_period",
-            values="avg_oil_temperature_c",
-        ).dropna(subset=["before", "reported_event", "after"])
-        higher_temperature_count = (
-            (temperature_by_period["reported_event"] > temperature_by_period["before"])
-            & (temperature_by_period["reported_event"] > temperature_by_period["after"])
-        ).sum()
-        st.write(
-            f"Average oil temperature was higher during the reported window than in "
-            f"both adjacent periods for {higher_temperature_count} of "
-            f"{len(temperature_by_period)} displayed events."
-        )
-        st.caption(
-            "Counts include observed readings only. Gaps are attributed to the later "
-            "reading; the post-event period for the June report includes the maintenance "
-            "time listed by UCI."
         )
