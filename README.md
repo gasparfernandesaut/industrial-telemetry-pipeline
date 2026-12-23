@@ -12,6 +12,10 @@ The project emphasizes reproducible ingestion, explicit data-quality rules,
 observable sampling gaps, and careful interpretation of reported failure
 windows. It is an analytics pipeline, not a fault-prediction model.
 
+![Dashboard overview with the date-range selector and daily oil temperature, motor current, and loaded-sample charts.](principal.png)
+
+*Dashboard overview: select a date range to explore daily telemetry.*
+
 ## Contents
 
 - [What this project demonstrates](#what-this-project-demonstrates)
@@ -122,6 +126,10 @@ in 4 of 4. These are descriptive patterns in period averages, not evidence that
 either signal detects or causes an air leak. Averages can hide short-lived
 changes. The UCI documentation describes `LPS` as active below 7 bar; its
 percentage here is a share of observed samples, not a share of elapsed time.
+
+![Dashboard pressure analysis with the signal selector, TP2 comparison chart, and pressure measurements table.](pressoes.png)
+
+*Example pressure view with TP2 selected. Scroll the table to inspect all periods.*
 
 ### How to read the comparison
 
