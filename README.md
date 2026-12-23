@@ -42,7 +42,7 @@ windows. It is an analytics pipeline, not a fault-prediction model.
 - Building documented dbt models with data-quality tests.
 - Comparing published air-leak windows with adjacent periods of equal duration.
 - Presenting results and their limitations in a local Streamlit dashboard.
-- Testing the pipeline and dbt models in GitHub Actions.
+- Testing the pipeline, dashboard, and dbt models in GitHub Actions.
 
 ## Results at a glance
 
@@ -296,9 +296,10 @@ dbt docs generate --project-dir dbt --profiles-dir dbt
 ```
 
 The [GitHub Actions workflow](.github/workflows/tests.yml) runs the Python
-tests and builds/tests the dbt models on pushes, pull requests, and manual
-dispatch. It tests Python 3.11 and 3.14 and uses a small generated Parquet
-fixture for dbt, so CI does not download the full source dataset.
+tests, a Streamlit `AppTest` smoke test, and the dbt build/tests on pushes,
+pull requests, and manual dispatch. It tests Python 3.11 and 3.14 and uses a
+small generated Parquet fixture for dbt, so CI does not download the full
+source dataset.
 
 ## Repository structure
 
