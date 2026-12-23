@@ -1,5 +1,7 @@
 # Industrial Telemetry Pipeline
 
+[![Tests](https://github.com/gasparfernandesaut/industrial-telemetry-pipeline/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/gasparfernandesaut/industrial-telemetry-pipeline/actions/workflows/tests.yml)
+
 A portfolio data-engineering project built around the public MetroPT-3 railway compressor telemetry dataset. The goal is to create a reproducible pipeline that ingests industrial sensor data, validates it, and prepares it for analytical workloads.
 
 ## Why this project
