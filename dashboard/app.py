@@ -126,7 +126,8 @@ else:
             values="avg_oil_temperature_c",
         ).reindex(columns=["Before", "Reported window", "After"])
         st.markdown("**Average oil temperature by comparison period**")
-        st.bar_chart(temperature_comparison, y_label="°C")
+        st.bar_chart(temperature_comparison, y_label="°C", stack=False)
+        st.caption("Bars are shown side by side; each bar is one period's average.")
 
         display_columns = {
             "event_label": "Reported window",
