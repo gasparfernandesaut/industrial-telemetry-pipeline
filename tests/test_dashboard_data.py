@@ -6,7 +6,10 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from metropt_pipeline.dashboard_data import load_daily_metrics
+from metropt_pipeline.dashboard_data import (
+    load_daily_metrics,
+    load_event_context_metrics,
+)
 
 
 def _create_daily_metrics_database(database_path: Path) -> None:
@@ -61,3 +64,82 @@ def test_load_daily_metrics_explains_when_model_is_missing(tmp_path: Path) -> No
 def test_load_daily_metrics_requires_an_existing_database(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="dbt database not found"):
         load_daily_metrics(tmp_path / "missing.duckdb")
+
+
+def _create_event_context_parquet(output_path: Path) -> None:
+    connection = duckdb.connect(database=":memory:")
+    try:
+        connection.execute(
+            """
+            COPY (
+                SELECT *
+                FROM (
+                    VALUES
+                        (
+                            'air-leak-2020-04-18', 'Report #1',
+                            TIMESTAMP '2020-04-18 00:00:00',
+                            TIMESTAMP '2020-04-18 23:59:00',
+                            'after', TIMESTAMP '2020-04-18 23:59:00',
+                            TIMESTAMP '2020-04-19 23:58:00',
+                            12, 61.9, 2.0, 6.3, 17.58, 1342.0
+                        ),
+                        (
+                            'air-leak-2020-04-18', 'Report #1',
+                            TIMESTAMP '2020-04-18 00:00:00',
+                            TIMESTAMP '2020-04-18 23:59:00',
+                            'reported_event', TIMESTAMP '2020-04-18 00:00:00',
+                            TIMESTAMP '2020-04-18 23:59:00',
+                            10, 74.1, 5.6, 5.9, 98.95, 352.0
+                        ),
+                        (
+                            'air-leak-2020-04-18', 'Report #1',
+                            TIMESTAMP '2020-04-18 00:00:00',
+                            TIMESTAMP '2020-04-18 23:59:00',
+                            'before', TIMESTAMP '2020-04-17 00:01:00',
+                            TIMESTAMP '2020-04-18 00:00:00',
+                            8, 50.4, 0.45, 6.36, 2.38, 14092.0
+                        )
+                ) AS event_context(
+                    event_id,
+                    source_report_reference,
+                    event_start,
+                    event_end,
+                    comparison_period,
+                    period_start,
+                    period_end,
+                    reading_count,
+                    avg_oil_temperature_c,
+                    avg_motor_current_a,
+                    max_motor_current_a,
+                    loaded_sample_pct,
+                    max_observed_gap_seconds
+                )
+            ) TO ? (FORMAT PARQUET)
+            """,
+            [str(output_path)],
+        )
+    finally:
+        connection.close()
+
+
+def test_load_event_context_metrics_returns_comparison_periods_in_order(
+    tmp_path: Path,
+) -> None:
+    context_path = tmp_path / "event_context.parquet"
+    _create_event_context_parquet(context_path)
+
+    rows = load_event_context_metrics(context_path)
+
+    assert [row["comparison_period"] for row in rows] == [
+        "before",
+        "reported_event",
+        "after",
+    ]
+    assert [row["reading_count"] for row in rows] == [8, 10, 12]
+
+
+def test_load_event_context_metrics_requires_generated_output(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(FileNotFoundError, match="Run `metropt-event-context`"):
+        load_event_context_metrics(tmp_path / "missing.parquet")

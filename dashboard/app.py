@@ -7,10 +7,16 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from metropt_pipeline.dashboard_data import load_daily_metrics
+from metropt_pipeline.dashboard_data import (
+    load_daily_metrics,
+    load_event_context_metrics,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATABASE_PATH = PROJECT_ROOT / "data" / "analytics" / "dbt.duckdb"
+EVENT_CONTEXT_PATH = (
+    PROJECT_ROOT / "data" / "analytics" / "reported_failure_event_context.parquet"
+)
 
 st.set_page_config(page_title="MetroPT-3 Compressor Dashboard", layout="wide")
 st.title("MetroPT-3 | Compressor telemetry")
@@ -80,3 +86,79 @@ st.caption(
     "not an estimate of elapsed operating time. The largest gap is attributed to the date "
     "of the later reading; timestamps are kept without timezone conversion."
 )
+
+st.subheader("Reported air-leak windows and adjacent periods")
+st.caption(
+    "Each reported window is compared with immediately adjacent periods of equal duration. "
+    "These periods are context, not verified healthy controls."
+)
+
+try:
+    event_context = pd.DataFrame(load_event_context_metrics(EVENT_CONTEXT_PATH))
+except FileNotFoundError as error:
+    st.info(str(error))
+else:
+    event_context["event_start"] = pd.to_datetime(event_context["event_start"])
+    event_context["event_end"] = pd.to_datetime(event_context["event_end"])
+    event_context["event_label"] = event_context["event_id"].str.replace(
+        "air-leak-",
+        "",
+        regex=False,
+    )
+    event_context["period_label"] = event_context["comparison_period"].map(
+        {
+            "before": "Before",
+            "reported_event": "Reported window",
+            "after": "After",
+        }
+    )
+    selected_events = event_context.loc[
+        (event_context["event_end"].dt.date >= start_date)
+        & (event_context["event_start"].dt.date <= end_date)
+    ].copy()
+
+    if selected_events.empty:
+        st.info("No reported event windows fall in the selected date range.")
+    else:
+        temperature_comparison = selected_events.pivot(
+            index="event_label",
+            columns="period_label",
+            values="avg_oil_temperature_c",
+        ).reindex(columns=["Before", "Reported window", "After"])
+        st.markdown("**Average oil temperature by comparison period**")
+        st.bar_chart(temperature_comparison, y_label="°C")
+
+        display_columns = {
+            "event_label": "Reported window",
+            "period_label": "Period",
+            "reading_count": "Readings",
+            "avg_oil_temperature_c": "Average oil temperature (°C)",
+            "avg_motor_current_a": "Average motor current (A)",
+            "max_motor_current_a": "Maximum motor current (A)",
+            "loaded_sample_pct": "Loaded sample share (%)",
+            "max_observed_gap_seconds": "Largest sample gap (s)",
+        }
+        st.dataframe(
+            selected_events[list(display_columns)].rename(columns=display_columns),
+            hide_index=True,
+        )
+
+        temperature_by_period = selected_events.pivot(
+            index="event_id",
+            columns="comparison_period",
+            values="avg_oil_temperature_c",
+        ).dropna(subset=["before", "reported_event", "after"])
+        higher_temperature_count = (
+            (temperature_by_period["reported_event"] > temperature_by_period["before"])
+            & (temperature_by_period["reported_event"] > temperature_by_period["after"])
+        ).sum()
+        st.write(
+            f"Average oil temperature was higher during the reported window than in "
+            f"both adjacent periods for {higher_temperature_count} of "
+            f"{len(temperature_by_period)} displayed events."
+        )
+        st.caption(
+            "Counts include observed readings only. Gaps are attributed to the later "
+            "reading; the post-event period for the June report includes the maintenance "
+            "time listed by UCI."
+        )

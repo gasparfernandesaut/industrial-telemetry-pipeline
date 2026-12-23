@@ -19,6 +19,44 @@ FROM analytics.daily_compressor_metrics
 ORDER BY reading_date
 """
 
+EVENT_CONTEXT_QUERY = """
+SELECT
+    event_id,
+    source_report_reference,
+    event_start,
+    event_end,
+    comparison_period,
+    period_start,
+    period_end,
+    reading_count,
+    avg_oil_temperature_c,
+    avg_motor_current_a,
+    max_motor_current_a,
+    loaded_sample_pct,
+    max_observed_gap_seconds
+FROM read_parquet(?)
+ORDER BY
+    event_start,
+    CASE comparison_period
+        WHEN 'before' THEN 1
+        WHEN 'reported_event' THEN 2
+        ELSE 3
+    END
+"""
+
+
+def _rows_as_dicts(
+    cursor: duckdb.DuckDBPyConnection,
+) -> list[dict[str, object]]:
+    if cursor.description is None:
+        raise RuntimeError("The dashboard query did not return columns.")
+
+    column_names = [column[0] for column in cursor.description]
+    return [
+        dict(zip(column_names, row, strict=True))
+        for row in cursor.fetchall()
+    ]
+
 
 def load_daily_metrics(database_path: Path) -> list[dict[str, object]]:
     """Load daily metrics from a dbt DuckDB database."""
@@ -44,13 +82,30 @@ def load_daily_metrics(database_path: Path) -> list[dict[str, object]]:
                 "Run `dbt build --project-dir dbt --profiles-dir dbt` first."
             )
 
-        cursor = connection.execute(DAILY_METRICS_QUERY)
-        column_names = [column[0] for column in cursor.description]
-        rows = cursor.fetchall()
+        rows = _rows_as_dicts(connection.execute(DAILY_METRICS_QUERY))
     finally:
         connection.close()
 
-    return [
-        dict(zip(column_names, row, strict=True))
-        for row in rows
-    ]
+    return rows
+
+
+def load_event_context_metrics(context_path: Path) -> list[dict[str, object]]:
+    """Load reported-event comparisons from their generated Parquet output."""
+    if not context_path.is_file():
+        raise FileNotFoundError(
+            f"Event context data not found at {context_path}. "
+            "Run `metropt-event-context` first."
+        )
+
+    connection = duckdb.connect(database=":memory:")
+    try:
+        rows = _rows_as_dicts(
+            connection.execute(
+                EVENT_CONTEXT_QUERY,
+                [str(context_path.resolve())],
+            )
+        )
+    finally:
+        connection.close()
+
+    return rows

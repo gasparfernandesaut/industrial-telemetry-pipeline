@@ -154,7 +154,8 @@ python -m pip install -e ".[dev,dashboard]"
 metropt-download
 metropt-build
 dbt build --project-dir dbt --profiles-dir dbt
+metropt-event-context
 streamlit run dashboard/app.py
 ```
 
-The dashboard reads `data/analytics/dbt.duckdb` and displays daily oil temperature, motor current, loaded sample share, and the largest observed timestamp gap for a selectable date range. It is a local exploration tool; the percentages represent observed samples, not elapsed operating time, and the gap is attributed to the date of the later reading.
+The dashboard reads `data/analytics/dbt.duckdb` and displays daily oil temperature, motor current, loaded sample share, and the largest observed timestamp gap for a selectable date range. It also compares the reported air-leak windows with adjacent periods of equal duration. These comparisons are descriptive context, not verified healthy controls or evidence of causation. The dashboard is local; percentages represent observed samples, not elapsed operating time, and gaps are attributed to the date of the later reading.
