@@ -1,0 +1,11 @@
+.venv/
+.conda/
+.vscode/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+*.py[cod]
+*.duckdb
+.env
+.aws/
+data/

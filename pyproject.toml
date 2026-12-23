@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "industrial-telemetry-pipeline"
+version = "0.1.0"
+description = "A reproducible data pipeline for industrial telemetry"
+readme = "README.md"
+requires-python = ">=3.11,<3.15"
+dependencies = ["duckdb>=1.4,<2"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+metropt-download = "metropt_pipeline.download:main"
+metropt-profile = "metropt_pipeline.profile:main"
+metropt-validate = "metropt_pipeline.validation:main"
+metropt-build = "metropt_pipeline.build:main"
+metropt-metrics = "metropt_pipeline.metrics:main"
+metropt-failure-events = "metropt_pipeline.failure_events:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+metropt_pipeline = ["sql/*.sql"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

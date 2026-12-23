@@ -1,0 +1,5 @@
+event_id,source_report_reference,failure_type,severity,start_time,end_time
+air-leak-2020-04-18,Report #1 (first listing),Air leak,High stress,2020-04-18 00:00:00,2020-04-18 23:59:00
+air-leak-2020-05-29,Report #1 (second listing),Air leak,High stress,2020-05-29 23:30:00,2020-05-30 06:00:00
+air-leak-2020-06-05,Report #3,Air leak,High stress,2020-06-05 10:00:00,2020-06-07 14:30:00
+air-leak-2020-07-15,Report #4,Air leak,High stress,2020-07-15 14:30:00,2020-07-15 19:00:00
