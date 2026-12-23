@@ -158,6 +158,39 @@ else:
         st.altair_chart(temperature_chart)
         st.caption("Bars are shown side by side; each bar is one period's average.")
 
+        display_columns = {
+            "analysis_interval": "Analysis interval",
+            "period_label": "Period",
+            "reading_count": "Readings",
+            "avg_oil_temperature_c": "Average oil temperature (°C)",
+            "avg_motor_current_a": "Average motor current (A)",
+            "max_motor_current_a": "Maximum motor current (A)",
+            "loaded_sample_pct": "Loaded sample share (%)",
+            "max_observed_gap_seconds": "Largest sample gap (s)",
+        }
+        display_table = selected_events[list(display_columns)].rename(
+            columns=display_columns,
+        )
+        styled_table = display_table.style.format(
+            {
+                "Average oil temperature (°C)": "{:.2f}",
+                "Average motor current (A)": "{:.2f}",
+                "Maximum motor current (A)": "{:.2f}",
+                "Loaded sample share (%)": "{:.2f}",
+                "Largest sample gap (s)": "{:.0f}",
+            },
+        )
+        st.dataframe(
+            styled_table,
+            hide_index=True,
+        )
+        st.caption(
+            "Analysis intervals show the defined window boundaries, not necessarily "
+            "the first and last observed readings. Before includes its start but not "
+            "its end; Reported window includes both ends; After excludes its start "
+            "but includes its end. Times are shown without timezone conversion."
+        )
+
         pressure_metrics = {
             "TP2 - compressor pressure": "avg_compressor_pressure_bar",
             "TP3 - pneumatic panel pressure": "avg_panel_pressure_bar",
@@ -198,39 +231,6 @@ else:
         )
         st.markdown("**Average pressure by comparison period**")
         st.altair_chart(pressure_chart)
-
-        display_columns = {
-            "analysis_interval": "Analysis interval",
-            "period_label": "Period",
-            "reading_count": "Readings",
-            "avg_oil_temperature_c": "Average oil temperature (°C)",
-            "avg_motor_current_a": "Average motor current (A)",
-            "max_motor_current_a": "Maximum motor current (A)",
-            "loaded_sample_pct": "Loaded sample share (%)",
-            "max_observed_gap_seconds": "Largest sample gap (s)",
-        }
-        display_table = selected_events[list(display_columns)].rename(
-            columns=display_columns,
-        )
-        styled_table = display_table.style.format(
-            {
-                "Average oil temperature (°C)": "{:.2f}",
-                "Average motor current (A)": "{:.2f}",
-                "Maximum motor current (A)": "{:.2f}",
-                "Loaded sample share (%)": "{:.2f}",
-                "Largest sample gap (s)": "{:.0f}",
-            },
-        )
-        st.dataframe(
-            styled_table,
-            hide_index=True,
-        )
-        st.caption(
-            "Analysis intervals show the defined window boundaries, not necessarily "
-            "the first and last observed readings. Before includes its start but not "
-            "its end; Reported window includes both ends; After excludes its start "
-            "but includes its end. Times are shown without timezone conversion."
-        )
 
         pressure_display_columns = {
             "analysis_interval": "Analysis interval",
