@@ -32,6 +32,12 @@ SELECT
     avg_oil_temperature_c,
     avg_motor_current_a,
     max_motor_current_a,
+    avg_compressor_pressure_bar,
+    avg_panel_pressure_bar,
+    avg_h1_pressure_bar,
+    avg_dv_pressure_bar,
+    avg_reservoir_pressure_bar,
+    low_pressure_sample_pct,
     loaded_sample_pct,
     max_observed_gap_seconds
 FROM read_parquet(?)

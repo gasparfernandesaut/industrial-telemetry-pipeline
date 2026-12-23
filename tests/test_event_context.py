@@ -25,39 +25,39 @@ def create_readings(path: Path) -> None:
                     VALUES
                         (
                             TIMESTAMP '2020-01-01 09:59:30',
-                            1.0, 40.0, 1.0, 8.0, 8.0, 0
+                            1.0, 40.0, 1.0, 8.0, 8.0, 9.0, 9.0, 1, 0, 0
                         ),
                         (
                             TIMESTAMP '2020-01-01 09:59:40',
-                            2.0, 41.0, 1.0, 8.0, 8.0, 0
+                            2.0, 41.0, 1.0, 8.0, 8.0, 1.0, 0.0, 0, 0, 0
                         ),
                         (
                             TIMESTAMP '2020-01-01 09:59:50',
-                            3.0, 42.0, 1.0, 8.0, 8.0, 1
+                            3.0, 42.0, 1.0, 8.0, 8.0, 3.0, 2.0, 1, 1, 1
                         ),
                         (
                             TIMESTAMP '2020-01-01 10:00:00',
-                            4.0, 50.0, 2.0, 8.0, 8.0, 1
+                            4.0, 50.0, 2.0, 8.0, 8.0, 2.0, 1.0, 1, 1, 1
                         ),
                         (
                             TIMESTAMP '2020-01-01 10:00:10',
-                            5.0, 52.0, 2.0, 8.0, 8.0, 1
+                            5.0, 52.0, 2.0, 8.0, 8.0, 4.0, 3.0, 0, 1, 1
                         ),
                         (
                             TIMESTAMP '2020-01-01 10:00:20',
-                            6.0, 54.0, 2.0, 8.0, 8.0, 0
+                            6.0, 54.0, 2.0, 8.0, 8.0, 6.0, 5.0, 1, 0, 0
                         ),
                         (
                             TIMESTAMP '2020-01-01 10:00:30',
-                            7.0, 53.0, 1.0, 8.0, 8.0, 0
+                            7.0, 53.0, 1.0, 8.0, 8.0, 8.0, 2.0, 0, 0, 0
                         ),
                         (
                             TIMESTAMP '2020-01-01 10:00:40',
-                            8.0, 52.0, 1.0, 8.0, 8.0, 0
+                            8.0, 52.0, 1.0, 8.0, 8.0, 10.0, 4.0, 0, 0, 0
                         ),
                         (
                             TIMESTAMP '2020-01-01 10:00:50',
-                            9.0, 51.0, 1.0, 8.0, 8.0, 0
+                            9.0, 51.0, 1.0, 8.0, 8.0, 12.0, 6.0, 1, 0, 0
                         )
                 ) AS readings(
                     timestamp,
@@ -66,6 +66,9 @@ def create_readings(path: Path) -> None:
                     TP2,
                     TP3,
                     Reservoirs,
+                    H1,
+                    DV_pressure,
+                    LPS,
                     DV_eletric
                 )
             ) TO ? (FORMAT PARQUET)
@@ -107,7 +110,13 @@ def test_event_context_compares_equal_duration_adjacent_periods(
                 reading_count,
                 avg_oil_temperature_c,
                 loaded_sample_pct,
-                max_observed_gap_seconds
+                max_observed_gap_seconds,
+                avg_compressor_pressure_bar,
+                avg_panel_pressure_bar,
+                avg_h1_pressure_bar,
+                avg_dv_pressure_bar,
+                avg_reservoir_pressure_bar,
+                low_pressure_sample_pct
             FROM read_parquet(?)
             ORDER BY period_start
             """,
@@ -117,9 +126,22 @@ def test_event_context_compares_equal_duration_adjacent_periods(
         connection.close()
 
     assert rows == [
-        ("before", 20.0, 2, 41.5, 50.0, 10.0),
-        ("reported_event", 20.0, 3, 52.0, 66.67, 10.0),
-        ("after", 20.0, 2, 52.5, 0.0, 10.0),
+        ("before", 20.0, 2, 41.5, 50.0, 10.0, 1.0, 8.0, 2.0, 1.0, 8.0, 50.0),
+        (
+            "reported_event",
+            20.0,
+            3,
+            52.0,
+            66.67,
+            10.0,
+            2.0,
+            8.0,
+            4.0,
+            3.0,
+            8.0,
+            66.67,
+        ),
+        ("after", 20.0, 2, 52.5, 0.0, 10.0, 1.0, 8.0, 9.0, 3.0, 8.0, 0.0),
     ]
 
 

@@ -158,6 +158,47 @@ else:
         st.altair_chart(temperature_chart)
         st.caption("Bars are shown side by side; each bar is one period's average.")
 
+        pressure_metrics = {
+            "TP2 - compressor pressure": "avg_compressor_pressure_bar",
+            "TP3 - pneumatic panel pressure": "avg_panel_pressure_bar",
+            "H1 - cyclonic separator filter": "avg_h1_pressure_bar",
+            "DV_pressure - air dryer towers": "avg_dv_pressure_bar",
+            "Reservoirs - downstream pressure": "avg_reservoir_pressure_bar",
+        }
+        selected_pressure = st.selectbox(
+            "Pressure signal to compare",
+            options=list(pressure_metrics),
+        )
+        pressure_column = pressure_metrics[selected_pressure]
+        pressure_comparison = selected_events[
+            ["event_label", "period_label", pressure_column]
+        ].rename(columns={pressure_column: "average_pressure_bar"})
+        pressure_chart = (
+            alt.Chart(pressure_comparison)
+            .mark_bar()
+            .encode(
+                x=alt.X("event_label:N", title="Event start date", sort=event_order),
+                xOffset=alt.XOffset("period_label:N", sort=period_order),
+                y=alt.Y("average_pressure_bar:Q", title="Average pressure (bar)"),
+                color=alt.Color(
+                    "period_label:N",
+                    title="Period",
+                    sort=period_order,
+                ),
+                tooltip=[
+                    alt.Tooltip("event_label:N", title="Event start date"),
+                    alt.Tooltip("period_label:N", title="Period"),
+                    alt.Tooltip(
+                        "average_pressure_bar:Q",
+                        title=f"{selected_pressure} (bar)",
+                        format=".2f",
+                    ),
+                ],
+            )
+        )
+        st.markdown("**Average pressure by comparison period**")
+        st.altair_chart(pressure_chart)
+
         display_columns = {
             "analysis_interval": "Analysis interval",
             "period_label": "Period",
@@ -189,6 +230,42 @@ else:
             "the first and last observed readings. Before includes its start but not "
             "its end; Reported window includes both ends; After excludes its start "
             "but includes its end. Times are shown without timezone conversion."
+        )
+
+        pressure_display_columns = {
+            "analysis_interval": "Analysis interval",
+            "period_label": "Period",
+            "reading_count": "Readings",
+            "avg_compressor_pressure_bar": "TP2 compressor pressure (bar)",
+            "avg_panel_pressure_bar": "TP3 panel pressure (bar)",
+            "avg_h1_pressure_bar": "H1 pressure (bar)",
+            "avg_dv_pressure_bar": "DV_pressure (bar)",
+            "avg_reservoir_pressure_bar": "Reservoirs pressure (bar)",
+            "low_pressure_sample_pct": "LPS active samples (%)",
+        }
+        pressure_table = selected_events[
+            list(pressure_display_columns)
+        ].rename(columns=pressure_display_columns)
+        st.markdown("**Pressure measurements by comparison period**")
+        st.dataframe(
+            pressure_table.style.format(
+                {
+                    "TP2 compressor pressure (bar)": "{:.2f}",
+                    "TP3 panel pressure (bar)": "{:.2f}",
+                    "H1 pressure (bar)": "{:.2f}",
+                    "DV_pressure (bar)": "{:.2f}",
+                    "Reservoirs pressure (bar)": "{:.2f}",
+                    "LPS active samples (%)": "{:.2f}",
+                },
+            ),
+            hide_index=True,
+        )
+        st.caption(
+            "TP2 measures compressor pressure; TP3, pneumatic-panel pressure; "
+            "Reservoirs, downstream pressure. H1 and DV_pressure describe pressure "
+            "measurements related to cyclonic-filter and dryer-tower discharge. "
+            "LPS activates below 7 bar. Its percentage is a share of observed "
+            "readings, not elapsed time."
         )
 
         temperature_by_period = selected_events.pivot(

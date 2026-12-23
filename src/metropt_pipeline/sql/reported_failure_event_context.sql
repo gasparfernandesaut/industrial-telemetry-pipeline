@@ -60,8 +60,11 @@ ordered_readings AS (
         "Oil_temperature",
         TP2,
         TP3,
+        H1,
+        DV_pressure,
         Reservoirs,
         DV_eletric,
+        LPS,
         LAG("timestamp") OVER (ORDER BY "timestamp") AS previous_timestamp
     FROM read_parquet($parquet_path)
 ),
@@ -73,8 +76,11 @@ period_readings AS (
         ordered_readings."Oil_temperature",
         ordered_readings.TP2,
         ordered_readings.TP3,
+        ordered_readings.H1,
+        ordered_readings.DV_pressure,
         ordered_readings.Reservoirs,
         ordered_readings.DV_eletric,
+        ordered_readings.LPS,
         ordered_readings.previous_timestamp
     FROM periods
     LEFT JOIN ordered_readings ON (
@@ -115,7 +121,10 @@ SELECT
     ROUND(AVG("Oil_temperature"), 3) AS avg_oil_temperature_c,
     ROUND(AVG(TP2), 3) AS avg_compressor_pressure_bar,
     ROUND(AVG(TP3), 3) AS avg_panel_pressure_bar,
+    ROUND(AVG(H1), 3) AS avg_h1_pressure_bar,
+    ROUND(AVG(DV_pressure), 3) AS avg_dv_pressure_bar,
     ROUND(AVG(Reservoirs), 3) AS avg_reservoir_pressure_bar,
+    ROUND(AVG(LPS) * 100, 2) AS low_pressure_sample_pct,
     ROUND(AVG(DV_eletric) * 100, 2) AS loaded_sample_pct,
     ROUND(
         MAX(

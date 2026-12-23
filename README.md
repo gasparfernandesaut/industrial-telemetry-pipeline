@@ -99,6 +99,8 @@ These are descriptive summaries of the published time windows only. They are not
 
 Run `metropt-event-context` to compare each reported window with immediately adjacent periods of the same elapsed duration. The dashboard table shows each period's start and end in the `Analysis interval` column; these are window boundaries, not necessarily the first and last observed readings. The period before includes its start but excludes its end, the reported window includes both ends, and the period after excludes its start but includes its end. Source timestamps have no declared timezone and are shown without conversion.
 
+The event comparison also summarizes all five analog pressure signals (TP2, TP3, H1, DV_pressure, and Reservoirs) in bar, plus the share of observed samples where the low-pressure switch (`LPS`) is active. The dashboard includes a selector to plot each pressure measure. Pressure values are period averages and may hide brief transients; `LPS` activates below 7 bar according to the [UCI dataset documentation](https://archive.ics.uci.edu/dataset/791/metropt+3+dataset). Its percentage is a share of samples, not elapsed time.
+
 | Reported window | Average oil temperature (°C), before → event → after | Average motor current (A), before → event → after | Loaded sample share (%), before → event → after |
 | --- | --- | --- | --- |
 | 2020-04-18 | 50.442 → 74.131 → 61.920 | 0.452 → 5.604 → 2.008 | 2.38 → 98.95 → 17.58 |
@@ -158,4 +160,4 @@ metropt-event-context
 streamlit run dashboard/app.py
 ```
 
-The dashboard reads `data/analytics/dbt.duckdb` and displays daily oil temperature, motor current, loaded sample share, and the largest observed timestamp gap for a selectable date range. It also compares the reported air-leak windows with adjacent periods of equal duration. The comparison chart shows period averages side by side in before, reported-window, after order, not as a sum. These comparisons are descriptive context, not verified healthy controls or evidence of causation. The dashboard is local; percentages represent observed samples, not elapsed operating time, and gaps are attributed to the date of the later reading.
+The dashboard reads `data/analytics/dbt.duckdb` and displays daily oil temperature, motor current, loaded sample share, and the largest observed timestamp gap for a selectable date range. It also compares the reported air-leak windows with adjacent periods of equal duration. The comparison chart shows period averages side by side in before, reported-window, after order, not as a sum, with a selector for the pressure signal. These comparisons are descriptive context, not verified healthy controls or evidence of causation. The dashboard is local; percentages represent observed samples, not elapsed operating time, and gaps are attributed to the date of the later reading.
