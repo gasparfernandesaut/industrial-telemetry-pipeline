@@ -101,10 +101,15 @@ except FileNotFoundError as error:
 else:
     event_context["event_start"] = pd.to_datetime(event_context["event_start"])
     event_context["event_end"] = pd.to_datetime(event_context["event_end"])
-    event_context["event_label"] = event_context["event_id"].str.replace(
-        "air-leak-",
-        "",
-        regex=False,
+    event_context["period_start"] = pd.to_datetime(event_context["period_start"])
+    event_context["period_end"] = pd.to_datetime(event_context["period_end"])
+    event_context["event_label"] = event_context["event_start"].dt.strftime(
+        "%Y-%m-%d",
+    )
+    event_context["analysis_interval"] = (
+        event_context["period_start"].dt.strftime("%Y-%m-%d %H:%M")
+        + " to "
+        + event_context["period_end"].dt.strftime("%Y-%m-%d %H:%M")
     )
     event_context["period_label"] = event_context["comparison_period"].map(
         {
@@ -130,7 +135,7 @@ else:
             alt.Chart(temperature_comparison)
             .mark_bar()
             .encode(
-                x=alt.X("event_label:N", title="Reported window", sort=event_order),
+                x=alt.X("event_label:N", title="Event start date", sort=event_order),
                 xOffset=alt.XOffset("period_label:N", sort=period_order),
                 y=alt.Y("avg_oil_temperature_c:Q", title="°C"),
                 color=alt.Color(
@@ -139,7 +144,7 @@ else:
                     sort=period_order,
                 ),
                 tooltip=[
-                    alt.Tooltip("event_label:N", title="Reported window"),
+                    alt.Tooltip("event_label:N", title="Event start date"),
                     alt.Tooltip("period_label:N", title="Period"),
                     alt.Tooltip(
                         "avg_oil_temperature_c:Q",
@@ -154,8 +159,9 @@ else:
         st.caption("Bars are shown side by side; each bar is one period's average.")
 
         display_columns = {
-            "event_label": "Reported window",
+            "event_label": "Event start date",
             "period_label": "Period",
+            "analysis_interval": "Analysis interval",
             "reading_count": "Readings",
             "avg_oil_temperature_c": "Average oil temperature (°C)",
             "avg_motor_current_a": "Average motor current (A)",
@@ -166,16 +172,6 @@ else:
         display_table = selected_events[list(display_columns)].rename(
             columns=display_columns,
         )
-        has_multiple_event_groups = display_table["Reported window"].nunique() > 1
-
-        def style_event_group(row: pd.Series) -> list[str]:
-            separator = (
-                "border-bottom: 3px solid #667085"
-                if has_multiple_event_groups and row["Period"] == "After"
-                else ""
-            )
-            return [separator] * len(row)
-
         styled_table = display_table.style.format(
             {
                 "Average oil temperature (°C)": "{:.2f}",
@@ -184,10 +180,16 @@ else:
                 "Loaded sample share (%)": "{:.2f}",
                 "Largest sample gap (s)": "{:.0f}",
             },
-        ).apply(style_event_group, axis=1)
+        )
         st.dataframe(
             styled_table,
             hide_index=True,
+        )
+        st.caption(
+            "Analysis intervals show the defined window boundaries, not necessarily "
+            "the first and last observed readings. Before includes its start but not "
+            "its end; Reported window includes both ends; After excludes its start "
+            "but includes its end. Times are shown without timezone conversion."
         )
 
         temperature_by_period = selected_events.pivot(

@@ -97,7 +97,7 @@ These are descriptive summaries of the published time windows only. They are not
 
 ### Comparing reported events with adjacent periods
 
-Run `metropt-event-context` to compare each reported window with immediately adjacent periods of the same elapsed duration. The comparison windows do not overlap the report window: the period before ends at the reported start, and the period after begins just after the reported end. The report's own start and end timestamps are included.
+Run `metropt-event-context` to compare each reported window with immediately adjacent periods of the same elapsed duration. The dashboard table shows each period's start and end in the `Analysis interval` column; these are window boundaries, not necessarily the first and last observed readings. The period before includes its start but excludes its end, the reported window includes both ends, and the period after excludes its start but includes its end. Source timestamps have no declared timezone and are shown without conversion.
 
 | Reported window | Average oil temperature (°C), before → event → after | Average motor current (A), before → event → after | Loaded sample share (%), before → event → after |
 | --- | --- | --- | --- |
