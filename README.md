@@ -33,6 +33,7 @@ windows. It is an analytics pipeline, not a fault-prediction model.
 - [dbt and continuous integration](#dbt-and-continuous-integration)
 - [Repository structure](#repository-structure)
 - [Data source and citation](#data-source-and-citation)
+- [Study guide in Portuguese](#study-guide-in-portuguese)
 
 ## What this project demonstrates
 
@@ -325,6 +326,10 @@ The UCI documentation describes the sampling frequency inconsistently (1 Hz
 in one section and 0.1 Hz in another). This project therefore profiles the
 timestamps actually present in the file instead of assuming a fixed frequency.
 The source archive is approximately 208 MB; raw data is downloaded locally
-and is intentionally not committed to this repository. The MIT license
-applies to this repository's code; the dataset remains under CC BY 4.0 and
-must be attributed according to its terms.
+and is intentionally not committed to this repository. The MIT license applies to this repository's code; the dataset remains under
+CC BY 4.0 and must be attributed according to its terms.
+
+## Study guide in Portuguese
+
+For a step-by-step explanation of the pipeline and its analysis in Portuguese,
+see the [beginner's study guide](docs/guia-de-estudo.md).
