@@ -144,7 +144,7 @@ else:
                     alt.Tooltip(
                         "avg_oil_temperature_c:Q",
                         title="Average oil temperature (°C)",
-                        format=".3f",
+                        format=".2f",
                     ),
                 ],
             )
@@ -173,14 +173,23 @@ else:
 
         def style_event_group(row: pd.Series) -> list[str]:
             separator = (
-                "border-top: 1px solid #D9DEE8"
+                "border-top: 2px solid #8C98A8"
                 if event_group_starts.loc[row.name]
                 else ""
             )
             return [separator] * len(row)
 
+        styled_table = display_table.style.format(
+            {
+                "Average oil temperature (°C)": "{:.2f}",
+                "Average motor current (A)": "{:.2f}",
+                "Maximum motor current (A)": "{:.2f}",
+                "Loaded sample share (%)": "{:.2f}",
+                "Largest sample gap (s)": "{:.0f}",
+            },
+        ).apply(style_event_group, axis=1)
         st.dataframe(
-            display_table.style.apply(style_event_group, axis=1),
+            styled_table,
             hide_index=True,
         )
 
